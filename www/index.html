@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Financiero</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0a0e17;
+      color: #e2e8f0;
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-size: 14px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      min-height: 100vh;
+    }
+
+    /* SIDEBAR */
+    .sidebar {
+      background: #0f1929;
+      border-right: 1px solid #1e2d45;
+      padding: 24px 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .logo {
+      padding: 0 20px 24px;
+      border-bottom: 1px solid #1e2d45;
+      margin-bottom: 20px;
+    }
+
+    .logo h2 {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 16px;
+      color: #00d4aa;
+    }
+
+    .logo p { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+    .nav-item {
+      padding: 10px 20px;
+      color: #64748b;
+      cursor: pointer;
+      border-left: 3px solid transparent;
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+
+    .nav-item:hover { color: #e2e8f0; background: #1a2235; }
+    .nav-item.active { color: #00d4aa; border-left-color: #00d4aa; background: rgba(0,212,170,0.05); }
+
+    /* MAIN */
+    .main { padding: 28px 32px; overflow-y: auto; }
+
+    .page-title { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+    .page-sub { color: #64748b; font-size: 13px; margin-bottom: 24px; }
+
+    /* KPIs */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .kpi-card {
+      background: #0f1929;
+      border: 1px solid #1e2d45;
+      border-radius: 10px;
+      padding: 18px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #64748b;
+      margin-bottom: 8px;
+    }
+
+    .kpi-value {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 22px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .kpi-delta {
+      font-size: 11px;
+      font-family: 'IBM Plex Mono', monospace;
+      padding: 2px 7px;
+      border-radius: 4px;
+      display: inline-block;
+    }
+
+    .green { color: #00d4aa; }
+    .red   { color: #ef4444; }
+    .blue  { color: #3b82f6; }
+    .amber { color: #f59e0b; }
+
+    .delta-green { background: rgba(0,212,170,0.1); color: #00d4aa; }
+    .delta-red   { background: rgba(239,68,68,0.1);  color: #ef4444; }
+
+    /* CHARTS */
+    .charts-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .charts-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .panel {
+      background: #0f1929;
+      border: 1px solid #1e2d45;
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    canvas { max-height: 220px; }
+
+    /* TABLE */
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th {
+      text-align: left;
+      color: #64748b;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 6px 8px;
+      border-bottom: 1px solid #1e2d45;
+      font-weight: 500;
+    }
+    td { padding: 9px 8px; border-bottom: 1px solid rgba(30,45,69,0.5); }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+
+    .mono { font-family: 'IBM Plex Mono', monospace; }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+    .tag-green { background: rgba(0,212,170,0.1);  color: #00d4aa; }
+    .tag-blue  { background: rgba(59,130,246,0.1); color: #3b82f6; }
+    .tag-amber { background: rgba(245,158,11,0.1); color: #f59e0b; }
+    .tag-red   { background: rgba(239,68,68,0.1);  color: #ef4444; }
+  </style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="logo">
+      <h2>FinCore</h2>
+      <p>Dashboard Financiero</p>
+    </div>
+    <div class="nav-item active">◈ &nbsp; Overview</div>
+    <div class="nav-item">◫ &nbsp; Transacciones</div>
+    <div class="nav-item">⊞ &nbsp; Clientes</div>
+    <div class="nav-item">∿ &nbsp; Reportes</div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="page-title">Overview Financiero</div>
+    <div class="page-sub">Período: Enero — Marzo 2025</div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Ingresos</div>
+        <div class="kpi-value green" id="kpi-ingresos">—</div>
+        <span class="kpi-delta delta-green">↑ activo</span>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Egresos</div>
+        <div class="kpi-value red" id="kpi-egresos">—</div>
+        <span class="kpi-delta delta-red">↓ gasto</span>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Balance Neto</div>
+        <div class="kpi-value blue" id="kpi-balance">—</div>
+        <span class="kpi-delta delta-green">neto</span>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Clientes Activos</div>
+        <div class="kpi-value amber" id="kpi-clientes">—</div>
+        <span class="kpi-delta delta-green">registrados</span>
+      </div>
+    </div>
+
+    <!-- Gráfica barras + pastel -->
+    <div class="charts-row">
+      <div class="panel">
+        <div class="panel-title">Ingresos vs Egresos por Mes</div>
+        <canvas id="chart-barras"></canvas>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Egresos por Categoría</div>
+        <canvas id="chart-pastel"></canvas>
+      </div>
+    </div>
+
+    <!-- Tablas -->
+    <div class="charts-row-2">
+      <div class="panel">
+        <div class="panel-title">Top Clientes por Saldo</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Cliente</th>
+              <th>Tipo</th>
+              <th>Saldo</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-clientes"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Últimas Transacciones</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Categoría</th>
+              <th>Tipo</th>
+              <th>Monto</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-transacciones"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  // Formato de moneda
+  function fmt(n) {
+    return '$' + parseFloat(n).toLocaleString('es-MX', {minimumFractionDigits: 2});
+  }
+
+  // Colores para las gráficas
+  const COLORS = ['#00d4aa','#3b82f6','#f59e0b','#ef4444','#8b5cf6','#ec4899'];
+
+  // 1. KPIs de balance
+  fetch('api.php?q=balance')
+    .then(r => r.json())
+    .then(data => {
+      let ingresos = 0, egresos = 0;
+      data.forEach(d => {
+        if (d.tipo === 'ingreso') ingresos = parseFloat(d.total);
+        if (d.tipo === 'egreso')  egresos  = parseFloat(d.total);
+      });
+      document.getElementById('kpi-ingresos').textContent = fmt(ingresos);
+      document.getElementById('kpi-egresos').textContent  = fmt(egresos);
+      document.getElementById('kpi-balance').textContent  = fmt(ingresos - egresos);
+    });
+
+  // 2. Clientes activos
+  fetch('api.php?q=top_clientes')
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('kpi-clientes').textContent = data.length;
+
+      // Tabla top clientes
+      const tbody = document.getElementById('tabla-clientes');
+      const tagMap = { ahorro: 'tag-green', corriente: 'tag-blue', inversion: 'tag-amber', credito: 'tag-red' };
+      data.forEach(d => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${d.nombre}</td>
+          <td><span class="tag ${tagMap[d.tipo] || 'tag-blue'}">${d.tipo}</span></td>
+          <td class="mono ${parseFloat(d.saldo) < 0 ? 'red' : 'green'}">${fmt(d.saldo)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    });
+
+  // 3. Gráfica de barras — ingresos vs egresos por mes
+  fetch('api.php?q=por_mes')
+    .then(r => r.json())
+    .then(data => {
+      const meses = ['', 'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+      const ingresosPorMes = {}, egresosPorMes = {};
+
+      data.forEach(d => {
+        if (d.tipo === 'ingreso') ingresosPorMes[d.mes] = parseFloat(d.total);
+        if (d.tipo === 'egreso')  egresosPorMes[d.mes]  = parseFloat(d.total);
+      });
+
+      const labels = [...new Set(data.map(d => d.mes))].sort();
+
+      new Chart(document.getElementById('chart-barras'), {
+        type: 'bar',
+        data: {
+          labels: labels.map(m => meses[m]),
+          datasets: [
+            {
+              label: 'Ingresos',
+              data: labels.map(m => ingresosPorMes[m] || 0),
+              backgroundColor: 'rgba(0,212,170,0.7)',
+              borderRadius: 4
+            },
+            {
+              label: 'Egresos',
+              data: labels.map(m => egresosPorMes[m] || 0),
+              backgroundColor: 'rgba(239,68,68,0.7)',
+              borderRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { color: '#64748b' }, grid: { color: '#1e2d45' } },
+            y: { ticks: { color: '#64748b' }, grid: { color: '#1e2d45' } }
+          }
+        }
+      });
+
+      // Tabla últimas transacciones
+      fetch('api.php?q=por_mes')
+        .then(r => r.json())
+        .then(() => {});
+    });
+
+  // 4. Gráfica pastel — egresos por categoría
+  fetch('api.php?q=por_categoria')
+    .then(r => r.json())
+    .then(data => {
+      new Chart(document.getElementById('chart-pastel'), {
+        type: 'doughnut',
+        data: {
+          labels: data.map(d => d.categoria),
+          datasets: [{
+            data: data.map(d => parseFloat(d.total)),
+            backgroundColor: COLORS,
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { color: '#94a3b8', font: { size: 11 }, padding: 12 }
+            }
+          }
+        }
+      });
+    });
+
+  // 5. Tabla transacciones recientes — usamos por_mes como proxy
+  fetch('api.php?q=por_mes')
+    .then(r => r.json())
+    .then(data => {
+      const meses = ['', 'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun'];
+      const tbody = document.getElementById('tabla-transacciones');
+      data.slice(0, 6).forEach(d => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="mono">${meses[d.mes]} 2025</td>
+          <td>—</td>
+          <td><span class="tag ${d.tipo === 'ingreso' ? 'tag-green' : 'tag-red'}">${d.tipo}</span></td>
+          <td class="mono ${d.tipo === 'ingreso' ? 'green' : 'red'}">${fmt(d.total)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    });
+</script>
+
+</body>
+</html>
